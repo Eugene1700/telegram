@@ -1,67 +1,72 @@
-﻿using System;
+using System;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
-using Telegram.Bot;
-using Telegram.Bot.Types;
-using Telegram.Commands.Abstract;
-using Telegram.Commands.Abstract.Interfaces;
-using Telegram.Commands.Core.Exceptions;
+using SimpleHandlers.Services;
+using global::Telegram.Bot;
+using global::Telegram.Bot.Types;
+using Bot.Commands.Abstract;
+using Bot.Commands.Abstract.Interfaces;
+using Bot.Commands.Core.Exceptions;
 
 namespace SimpleHandlers.Controllers
 {
     [ApiController]
-    public class TelegramMessageController: ControllerBase
+    public class TelegramMessageController : ControllerBase
     {
         private readonly ILogger<TelegramMessageController> _logger;
-        private readonly ITelegramCommandResolver _telegramCommandService;
+        private readonly IBotCommandResolver<Update> _botCommandService;
         private readonly ITelegramBotClient _telegramBotClient;
 
-        public TelegramMessageController(ILogger<TelegramMessageController> logger, 
-            ITelegramCommandResolver telegramCommandService, ITelegramBotClient telegramBotClient)
+        public TelegramMessageController(ILogger<TelegramMessageController> logger,
+            IBotCommandResolver<Update> botCommandService,
+            ITelegramBotClient telegramBotClient)
         {
             _logger = logger;
-            _telegramCommandService = telegramCommandService;
+            _botCommandService = botCommandService;
             _telegramBotClient = telegramBotClient;
         }
-        
+
         [Route("ping")]
         [AllowAnonymous]
         public string Ping()
         {
             return "Hello, its SampleHandlers App";
         }
-        
+
         [HttpPost]
         [Route(Settings.RouteToUpdate)]
         [AllowAnonymous]
-        public async Task<TelegramResult> Update([FromBody] Update update)
+        [ServiceFilter(typeof(WebhookAccessFilter))]
+        public async Task<IActionResult> Update([FromBody] Update update)
         {
             try
             {
-                await _telegramCommandService.Handle(update);
+                await _botCommandService.Handle(update);
             }
-            catch (TelegramExtractionCommandException e)
+            catch (CommandExtractionException e)
             {
-                await _telegramBotClient.SendTextMessageAsync(e.ChatId,
-                    $"This is {nameof(TelegramExtractionCommandException)}");
+                await _telegramBotClient.SendMessage(e.ChatId,
+                    $"This is {nameof(CommandExtractionException)}");
             }
-            catch (TelegramCommandsPermissionException e)
+            catch (CommandPermissionException e)
             {
-                await _telegramBotClient.SendTextMessageAsync(e.ChatId,
-                    $"This is {nameof(TelegramCommandsPermissionException)}");
+                await _telegramBotClient.SendMessage(e.ChatId,
+                    $"This is {nameof(CommandPermissionException)}");
             }
-            catch (TelegramCommandsChatAreaException e)
+            catch (CommandChatAreaException e)
             {
-                await _telegramBotClient.SendTextMessageAsync(e.ChatId,
-                    $"This is {nameof(TelegramCommandsChatAreaException)}");
+                await _telegramBotClient.SendMessage(e.ChatId,
+                    $"This is {nameof(CommandChatAreaException)}");
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex.Message);
+                _logger.LogError(ex, "Unable to handle Telegram update");
+                return StatusCode(500);
             }
-            return new TelegramResult(true);
+
+            return Ok(new BotResult(true));
         }
     }
 }

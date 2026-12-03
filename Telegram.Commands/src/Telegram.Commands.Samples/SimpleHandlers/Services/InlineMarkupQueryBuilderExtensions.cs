@@ -1,31 +1,16 @@
-﻿using System.Collections.Generic;
+using Bot.Commands.Abstract.Messages;
+using Bot.Commands.Core;
+using Bot.Commands.Core.Services;
 using SimpleHandlers.Services.Commands;
-using SimpleHandlers.Services.Commands.Models;
-using Telegram.Commands.Core.Services;
-
-namespace SimpleHandlers.Services
+namespace SimpleHandlers.Services;
+public static class InlineMarkupQueryBuilderExtensions
 {
-    public static class InlineMarkupQueryBuilderExtensions
+    public static InlineMarkupQueryBuilder AddCommand<T>(this InlineMarkupQueryBuilder builder, string text, string data = "")
     {
-        public static InlineMarkupQueryBuilder AddMenu(this InlineMarkupQueryBuilder builder)
-        {
-            builder.AddInlineKeyboardButton<NextPhotoCallback, List<PhotoSessionObject>>(new CallbackData
-            {
-                Text = "Next photo",
-                CallbackText = "this is callback text"
-            });
-            builder.AddInlineKeyboardButton<ShowResultCallback, List<PhotoSessionObject>>(new CallbackData
-            {
-                Text = "Show result",
-                CallbackText = "this is callback text"
-            });
-            builder.AddInlineKeyboardButton<CancelCallback>(new CallbackData
-            {
-                Text = "Cancel",
-                CallbackText = ""
-            });
-
-            return builder;
-        }
+        builder.InlineKeyboardButtonsRow(new[] { new CallbackDataWithCommand { Text = text, CallbackText = data,
+            CommandDescriptor = BotCommandExtensions.GetCommandInfo(typeof(T)) } });
+        return builder;
     }
+    public static InlineMarkupQueryBuilder AddMenu(this InlineMarkupQueryBuilder builder) => builder
+        .AddCommand<NextPhotoCallback>("Next photo").AddCommand<ShowResultCallback>("Show result").AddCommand<CancelCallback>("Cancel");
 }

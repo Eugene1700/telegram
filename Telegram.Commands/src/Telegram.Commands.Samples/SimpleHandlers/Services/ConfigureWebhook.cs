@@ -1,48 +1,49 @@
-﻿using System;
+using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Telegram.Bot;
-using Telegram.Bot.Types.Enums;
-using Telegram.Commands.Abstract;
-using Telegram.Commands.Abstract.Interfaces;
+using Microsoft.Extensions.Configuration;
+using global::Telegram.Bot;
+using Bot.Commands.Abstract;
+using Bot.Commands.Abstract.Interfaces;
 
 namespace SimpleHandlers.Services
 {
     public class ConfigureWebhook : IHostedService
     {
         private readonly ILogger<ConfigureWebhook> _logger;
-        private readonly IServiceProvider _services;
+        private readonly ITelegramBotClient _botClient;
+        private readonly IConfiguration _configuration;
 
         public ConfigureWebhook(ILogger<ConfigureWebhook> logger,
-            IServiceProvider serviceProvider)
+            ITelegramBotClient botClient, IConfiguration configuration)
         {
             _logger = logger;
-            _services = serviceProvider;
+            _botClient = botClient;
+            _configuration = configuration;
         }
 
         public async Task StartAsync(CancellationToken cancellationToken)
         {
-            using var scope = _services.CreateScope();
-            var botClient = scope.ServiceProvider.GetRequiredService<ITelegramBotClient>();
-            var botProfile = scope.ServiceProvider.GetRequiredService<ITelegramBotProfile>();
+            if (!_configuration.GetValue("BotProfile:RegisterWebhook", true))
+                return;
+            var botProfile = BotRuntime.ReadProfile(_configuration, false);
             
             _logger.LogInformation("Setting webhook: {webhookAddress}", botProfile.GetFullUrl());
-            await botClient.SetWebhookAsync(
+            await _botClient.SetWebhook(
                 url: botProfile.GetFullUrl(),
-                allowedUpdates: Array.Empty<UpdateType>(),
+                allowedUpdates: [],
                 cancellationToken: cancellationToken);
         }
 
         public async Task StopAsync(CancellationToken cancellationToken)
         {
-            using var scope = _services.CreateScope();
-            var botClient = scope.ServiceProvider.GetRequiredService<ITelegramBotClient>();
+            if (!_configuration.GetValue("BotProfile:RegisterWebhook", true))
+                return;
             
             _logger.LogInformation("Removing webhook");
-            await botClient.DeleteWebhookAsync(cancellationToken: cancellationToken);
+            await _botClient.DeleteWebhook(cancellationToken: cancellationToken);
         }
     }
 }
